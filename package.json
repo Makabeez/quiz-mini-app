@@ -1,0 +1,13 @@
+{
+  "name": "quiz-mini-app",
+  "version": "1.0.0",
+  "description": "A crypto quiz mini app for Farcaster/Base",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vite": "^4.0.0"
+  }
+}

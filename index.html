@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Mini App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .app-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .content {
+            padding: 30px 20px;
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .welcome-screen {
+            text-align: center;
+        }
+
+        .welcome-screen h2 {
+            color: #333;
+            margin-bottom: 16px;
+        }
+
+        .welcome-screen p {
+            color: #666;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 2px solid #e9ecef;
+        }
+
+        .quiz-screen .question {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .option {
+            padding: 16px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .option:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .option.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+
+        .quiz-progress {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .results-screen {
+            text-align: center;
+        }
+
+        .score {
+            font-size: 48px;
+            font-weight: 700;
+            color: #667eea;
+            margin: 20px 0;
+        }
+
+        .score-text {
+            color: #666;
+            margin-bottom: 24px;
+        }
+
+        .wallet-info {
+            background: #f8f9fa;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .payment-section {
+            background: #fff3cd;
+            padding: 16px;
+            border-radius: 12px;
+            margin: 20px 0;
+            border: 1px solid #ffeaa7;
+        }
+
+        .payment-section h3 {
+            color: #856404;
+            margin-bottom: 8px;
+        }
+
+        .payment-section p {
+            color: #856404;
+            font-size: 14px;
+        }
+
+        .share-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .share-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .share-btn.farcaster {
+            background: #8a63d2;
+            color: white;
+        }
+
+        .share-btn.base {
+            background: #0052ff;
+            color: white;
+        }
+
+        .share-btn:hover {
+            opacity: 0.9;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1>🧠 Crypto Quiz</h1>
+            <p>Test your crypto knowledge!</p>
+        </div>
+
+        <div class="content">
+            <!-- Welcome Screen -->
+            <div class="screen welcome-screen active" id="welcomeScreen">
+                <h2>Welcome to Crypto Quiz!</h2>
+                <p>Answer 10 questions about cryptocurrency and blockchain. Pay a small fee to view your detailed results and share your score!</p>
+                
+                <div class="wallet-info" id="walletInfo">
+                    <div>Connect your wallet to start the quiz</div>
+                </div>
+
+                <button class="btn" id="connectWalletBtn">Connect Wallet</button>
+                <button class="btn" id="startQuizBtn" disabled>Start Quiz</button>
+            </div>
+
+            <!-- Quiz Screen -->
+            <div class="screen quiz-screen" id="quizScreen">
+                <div class="quiz-progress" id="quizProgress">Question 1 of 10</div>
+                <div class="question" id="question">Loading question...</div>
+                
+                <div class="options" id="options">
+                    <!-- Options will be populated by JavaScript -->
+                </div>
+
+                <button class="btn" id="nextQuestionBtn" disabled>Next Question</button>
+            </div>
+
+            <!-- Results Screen -->
+            <div class="screen results-screen" id="resultsScreen">
+                <h2>Quiz Complete! 🎉</h2>
+                <p class="score-text">Your final score is:</p>
+                <div class="score" id="finalScore">0/10</div>
+
+                <div class="payment-section" id="paymentSection">
+                    <h3>View Detailed Results</h3>
+                    <p>Pay 0.00001 ETH to unlock your detailed performance analysis</p>
+                    <button class="btn" id="payForResultsBtn">Pay 0.00001 ETH</button>
+                </div>
+
+                <div class="detailed-results hidden" id="detailedResults">
+                    <h3>Detailed Analysis</h3>
+                    <p id="performanceText">Performance analysis will appear here...</p>
+                </div>
+
+                <div class="share-buttons">
+                    <button class="share-btn farcaster" id="shareFarcasterBtn">Share on Farcaster</button>
+                    <button class="share-btn base" id="shareBaseBtn">Share on Base</button>
+                </div>
+
+                <button class="btn btn-secondary" id="restartQuizBtn" style="margin-top: 20px;">Take Quiz Again</button>
+            </div>
+
+            <!-- Loading Screen -->
+            <div class="screen loading" id="loadingScreen">
+                <div class="spinner"></div>
+                <p>Processing transaction...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Quiz questions
+        const quizQuestions = [
+            {
+                question: "What does DeFi stand for?",
+                options: ["Decentralized Finance", "Digital Finance", "Decentralized Framework", "Digital Framework"],
+                correct: 0
+            },
+            {
+                question: "Which consensus mechanism does Ethereum use?",
+                options: ["Proof of Work", "Proof of Stake", "Delegated Proof of Stake", "Proof of Authority"],
+                correct: 1
+            },
+            {
+                question: "What is the maximum supply of Bitcoin?",
+                options: ["21 million", "18 million", "50 million", "Unlimited"],
+                correct: 0
+            },
+            {
+                question: "Which blockchain is known for NFTs?",
+                options: ["Ethereum", "Bitcoin", "Litecoin", "Ripple"],
+                correct: 0
+            },
+            {
+                question: "What is a smart contract?",
+                options: [
+                    "Self-executing contract with code",
+                    "Legal document for crypto",
+                    "Insurance policy for investments",
+                    "Government regulated agreement"
+                ],
+                correct: 0
+            },
+            {
+                question: "Which token standard is used for NFTs on Ethereum?",
+                options: ["ERC-20", "ERC-721", "ERC-1155", "BEP-20"],
+                correct: 1
+            },
+            {
+                question: "What is gas fee?",
+                options: [
+                    "Transaction cost on Ethereum",
+                    "Mining equipment cost",
+                    "Crypto exchange fee",
+                    "Wallet maintenance fee"
+                ],
+                correct: 0
+            },
+            {
+                question: "Which company created Base blockchain?",
+                options: ["Coinbase", "Binance", "Kraken", "Gemini"],
+                correct: 0
+            },
+            {
+                question: "What is Farcaster?",
+                options: [
+                    "Decentralized social network",
+                    "Crypto exchange",
+                    "Mining pool",
+                    "Wallet provider"
+                ],
+                correct: 0
+            },
+            {
+                question: "What does TVL stand for in DeFi?",
+                options: ["Total Value Locked", "Total Volume Leveraged", "Token Value Limit", "Transaction Volume Limit"],
+                correct: 0
+            }
+        ];
+
+        // App state
+        let currentQuestion = 0;
+        let score = 0;
+        let userAnswers = [];
+        let walletConnected = false;
+
+        // DOM elements
+        const welcomeScreen = document.getElementById('welcomeScreen');
+        const quizScreen = document.getElementById('quizScreen');
+        const resultsScreen = document.getElementById('resultsScreen');
+        const loadingScreen = document.getElementById('loadingScreen');
+        
+        const walletInfo = document.getElementById('walletInfo');
+        const connectWalletBtn = document.getElementById('connectWalletBtn');
+        const startQuizBtn = document.getElementById('startQuizBtn');
+        const quizProgress = document.getElementById('quizProgress');
+        const questionElement = document.getElementById('question');
+        const optionsElement = document.getElementById('options');
+        const nextQuestionBtn = document.getElementById('nextQuestionBtn');
+        const finalScore = document.getElementById('finalScore');
+        const paymentSection = document.getElementById('paymentSection');
+        const detailedResults = document.getElementById('detailedResults');
+        const performanceText = document.getElementById('performanceText');
+        const payForResultsBtn = document.getElementById('payForResultsBtn');
+        const shareFarcasterBtn = document.getElementById('shareFarcasterBtn');
+        const shareBaseBtn = document.getElementById('shareBaseBtn');
+        const restartQuizBtn = document.getElementById('restartQuizBtn');
+
+        // Wallet connection simulation
+        connectWalletBtn.addEventListener('click', connectWallet);
+        startQuizBtn.addEventListener('click', startQuiz);
+        nextQuestionBtn.addEventListener('click', nextQuestion);
+        payForResultsBtn.addEventListener('click', payForResults);
+        shareFarcasterBtn.addEventListener('click', shareOnFarcaster);
+        shareBaseBtn.addEventListener('click', shareOnBase);
+        restartQuizBtn.addEventListener('click', restartQuiz);
+
+        function connectWallet() {
+            // Simulate wallet connection
+            showLoading();
+            setTimeout(() => {
+                walletConnected = true;
+                walletInfo.innerHTML = `
+                    <div>✅ Wallet Connected</div>
+                    <div style="font-size: 12px; margin-top: 8px;">0x742...d35E</div>
+                `;
+                connectWalletBtn.classList.add('hidden');
+                startQuizBtn.disabled = false;
+                hideLoading();
+            }, 1500);
+        }
+
+        function startQuiz() {
+            if (!walletConnected) {
+                alert('Please connect your wallet first');
+                return;
+            }
+            
+            currentQuestion = 0;
+            score = 0;
+            userAnswers = [];
+            showScreen(quizScreen);
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const question = quizQuestions[currentQuestion];
+            quizProgress.textContent = `Question ${currentQuestion + 1} of ${quizQuestions.length}`;
+            questionElement.textContent = question.question;
+            
+            optionsElement.innerHTML = '';
+            question.options.forEach((option, index) => {
+                const optionElement = document.createElement('div');
+                optionElement.className = 'option';
+                optionElement.textContent = option;
+                optionElement.addEventListener('click', () => selectOption(index));
+                optionsElement.appendChild(optionElement);
+            });
+            
+            nextQuestionBtn.disabled = true;
+        }
+
+        function selectOption(optionIndex) {
+            // Remove selected class from all options
+            document.querySelectorAll('.option').forEach(option => {
+                option.classList.remove('selected');
+            });
+            
+            // Add selected class to clicked option
+            document.querySelectorAll('.option')[optionIndex].classList.add('selected');
+            
+            // Store user's answer
+            userAnswers[currentQuestion] = optionIndex;
+            
+            // Enable next button
+            nextQuestionBtn.disabled = false;
+        }
+
+        function nextQuestion() {
+            // Check if answer is correct
+            const selectedOption = userAnswers[currentQuestion];
+            if (selectedOption === quizQuestions[currentQuestion].correct) {
+                score++;
+            }
+            
+            currentQuestion++;
+            
+            if (currentQuestion < quizQuestions.length) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            showScreen(resultsScreen);
+            finalScore.textContent = `${score}/${quizQuestions.length}`;
+            
+            // Reset payment section visibility
+            paymentSection.classList.remove('hidden');
+            detailedResults.classList.add('hidden');
+        }
+
+        function payForResults() {
+            showLoading();
+            
+            // Simulate payment processing
+            setTimeout(() => {
+                // Simulate successful payment
+                paymentSection.classList.add('hidden');
+                detailedResults.classList.remove('hidden');
+                
+                // Generate performance analysis
+                let analysis = `You scored ${score} out of ${quizQuestions.length} questions.\n\n`;
+                
+                if (score >= 8) {
+                    analysis += "Excellent! You're a crypto expert! 🚀";
+                } else if (score >= 5) {
+                    analysis += "Good job! You have solid crypto knowledge! 💪";
+                } else {
+                    analysis += "Keep learning! Crypto is an exciting space to explore! 📚";
+                }
+                
+                analysis += "\n\nAreas to improve:\n";
+                quizQuestions.forEach((q, index) => {
+                    if (userAnswers[index] !== q.correct) {
+                        analysis += `• ${q.question}\n`;
+                    }
+                });
+                
+                performanceText.textContent = analysis;
+                hideLoading();
+            }, 2000);
+        }
+
+        function shareOnFarcaster() {
+            const shareText = `I scored ${score}/10 on the Crypto Quiz Mini App! Built with zero coding experience using vibe coding. 🚀`;
+            alert(`Sharing to Farcaster:\n${shareText}`);
+            // In a real app, this would integrate with Farcaster's API
+        }
+
+        function shareOnBase() {
+            const shareText = `Just scored ${score}/10 on the Crypto Quiz Mini App! Check it out on Base. 🎯`;
+            alert(`Sharing to Base:\n${shareText}`);
+            // In a real app, this would integrate with Base's sharing features
+        }
+
+        function restartQuiz() {
+            showScreen(welcomeScreen);
+        }
+
+        function showScreen(screen) {
+            // Hide all screens
+            welcomeScreen.classList.remove('active');
+            quizScreen.classList.remove('active');
+            resultsScreen.classList.remove('active');
+            loadingScreen.classList.remove('active');
+            
+            // Show target screen
+            screen.classList.add('active');
+        }
+
+        function showLoading() {
+            loadingScreen.classList.add('active');
+        }
+
+        function hideLoading() {
+            loadingScreen.classList.remove('active');
+        }
+
+        // Initialize app
+        showScreen(welcomeScreen);
+    </script>
+</body>
+</html>
