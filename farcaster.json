@@ -1,0 +1,19 @@
+{
+  "name": "Crypto Quiz",
+  "description": "Test your crypto knowledge with this interactive quiz mini app",
+  "iconUrl": "https://your-app.vercel.app/icon.png",
+  "splash": {
+    "imageUrl": "https://your-app.vercel.app/splash.png",
+    "backgroundColor": "#667eea"
+  },
+  "url": "https://your-app.vercel.app",
+  "accountAssociation": {
+    "header": "Farcaster account association",
+    "payload": "Your unique payload from Farcaster",
+    "signature": "Your signature from Farcaster"
+  },
+  "build": {
+    "builder": "v0",
+    "framework": "static"
+  }
+}

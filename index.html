@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quiz Mini App</title>
+    <title>Crypto Quiz - Farcaster Mini App</title>
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
     <style>
         * {
             margin: 0;
@@ -85,6 +86,7 @@
             cursor: pointer;
             transition: transform 0.2s;
             width: 100%;
+            margin-bottom: 12px;
         }
 
         .btn:hover {
@@ -240,6 +242,24 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 16px 0;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d1edff;
+            color: #0c5460;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 16px 0;
+            border: 1px solid #bee5eb;
+        }
     </style>
 </head>
 <body>
@@ -253,7 +273,7 @@
             <!-- Welcome Screen -->
             <div class="screen welcome-screen active" id="welcomeScreen">
                 <h2>Welcome to Crypto Quiz!</h2>
-                <p>Answer 10 questions about cryptocurrency and blockchain. Pay a small fee to view your detailed results and share your score!</p>
+                <p>Answer 10 questions about cryptocurrency and blockchain. Pay 0.0001 ETH to view your detailed results and share your score!</p>
                 
                 <div class="wallet-info" id="walletInfo">
                     <div>Connect your wallet to start the quiz</div>
@@ -261,6 +281,8 @@
 
                 <button class="btn" id="connectWalletBtn">Connect Wallet</button>
                 <button class="btn" id="startQuizBtn" disabled>Start Quiz</button>
+                
+                <div id="connectionStatus"></div>
             </div>
 
             <!-- Quiz Screen -->
@@ -283,8 +305,9 @@
 
                 <div class="payment-section" id="paymentSection">
                     <h3>View Detailed Results</h3>
-                    <p>Pay 0.00001 ETH to unlock your detailed performance analysis</p>
-                    <button class="btn" id="payForResultsBtn">Pay 0.00001 ETH</button>
+                    <p>Pay 0.0001 ETH to unlock your detailed performance analysis</p>
+                    <p><small>Payment goes to: 0x4D0Dc07E678d7668dEcB00CD22467bB0B9FbeCBf</small></p>
+                    <button class="btn" id="payForResultsBtn">Pay 0.0001 ETH</button>
                 </div>
 
                 <div class="detailed-results hidden" id="detailedResults">
@@ -303,12 +326,17 @@
             <!-- Loading Screen -->
             <div class="screen loading" id="loadingScreen">
                 <div class="spinner"></div>
-                <p>Processing transaction...</p>
+                <p id="loadingText">Processing...</p>
             </div>
         </div>
     </div>
 
     <script>
+        // Configuration
+        const YOUR_WALLET_ADDRESS = "0x4D0Dc07E678d7668dEcB00CD22467bB0B9FbeCBf";
+        const PAYMENT_AMOUNT = "0.0001"; // ETH
+        const PAYMENT_AMOUNT_WEI = "100000000000000"; // 0.0001 ETH in wei
+
         // Quiz questions
         const quizQuestions = [
             {
@@ -383,6 +411,8 @@
         let score = 0;
         let userAnswers = [];
         let walletConnected = false;
+        let provider;
+        let signer;
 
         // DOM elements
         const welcomeScreen = document.getElementById('welcomeScreen');
@@ -393,6 +423,7 @@
         const walletInfo = document.getElementById('walletInfo');
         const connectWalletBtn = document.getElementById('connectWalletBtn');
         const startQuizBtn = document.getElementById('startQuizBtn');
+        const connectionStatus = document.getElementById('connectionStatus');
         const quizProgress = document.getElementById('quizProgress');
         const questionElement = document.getElementById('question');
         const optionsElement = document.getElementById('options');
@@ -405,8 +436,9 @@
         const shareFarcasterBtn = document.getElementById('shareFarcasterBtn');
         const shareBaseBtn = document.getElementById('shareBaseBtn');
         const restartQuizBtn = document.getElementById('restartQuizBtn');
+        const loadingText = document.getElementById('loadingText');
 
-        // Wallet connection simulation
+        // Event listeners
         connectWalletBtn.addEventListener('click', connectWallet);
         startQuizBtn.addEventListener('click', startQuiz);
         nextQuestionBtn.addEventListener('click', nextQuestion);
@@ -415,24 +447,103 @@
         shareBaseBtn.addEventListener('click', shareOnBase);
         restartQuizBtn.addEventListener('click', restartQuiz);
 
-        function connectWallet() {
-            // Simulate wallet connection
-            showLoading();
-            setTimeout(() => {
-                walletConnected = true;
-                walletInfo.innerHTML = `
-                    <div>✅ Wallet Connected</div>
-                    <div style="font-size: 12px; margin-top: 8px;">0x742...d35E</div>
-                `;
-                connectWalletBtn.classList.add('hidden');
-                startQuizBtn.disabled = false;
+        // Real wallet connection
+        async function connectWallet() {
+            try {
+                showLoading("Connecting wallet...");
+                
+                if (typeof window.ethereum !== 'undefined') {
+                    // Request account access
+                    const accounts = await window.ethereum.request({
+                        method: 'eth_requestAccounts'
+                    });
+                    
+                    provider = new ethers.providers.Web3Provider(window.ethereum);
+                    signer = provider.getSigner();
+                    const address = await signer.getAddress();
+                    
+                    walletConnected = true;
+                    walletInfo.innerHTML = `
+                        <div>✅ Wallet Connected</div>
+                        <div style="font-size: 12px; margin-top: 8px;">${address.substring(0, 6)}...${address.substring(38)}</div>
+                    `;
+                    connectWalletBtn.classList.add('hidden');
+                    startQuizBtn.disabled = false;
+                    
+                    showStatus("Wallet connected successfully!", "success");
+                    hideLoading();
+                    
+                } else {
+                    throw new Error("Please install MetaMask or use a Web3-enabled browser!");
+                }
+            } catch (error) {
+                console.error("Wallet connection error:", error);
+                showStatus(`Error: ${error.message}`, "error");
                 hideLoading();
-            }, 1500);
+            }
         }
 
+        // Real ETH payment
+        async function payForResults() {
+            try {
+                if (!walletConnected || !signer) {
+                    showStatus("Please connect your wallet first", "error");
+                    return;
+                }
+
+                showLoading("Processing payment...");
+                
+                const transaction = {
+                    to: YOUR_WALLET_ADDRESS,
+                    value: PAYMENT_AMOUNT_WEI,
+                    gasLimit: 21000
+                };
+
+                // Send transaction
+                const tx = await signer.sendTransaction(transaction);
+                loadingText.textContent = "Waiting for confirmation...";
+                
+                // Wait for confirmation
+                const receipt = await tx.wait();
+                
+                // Payment successful
+                paymentSection.classList.add('hidden');
+                detailedResults.classList.remove('hidden');
+                
+                // Generate performance analysis
+                generatePerformanceAnalysis();
+                
+                showStatus("Payment successful! Detailed results unlocked.", "success");
+                hideLoading();
+                
+            } catch (error) {
+                console.error("Payment error:", error);
+                showStatus(`Payment failed: ${error.message}`, "error");
+                hideLoading();
+            }
+        }
+
+        // Real sharing functionality
+        async function shareOnFarcaster() {
+            const shareText = `I scored ${score}/10 on the Crypto Quiz Mini App! 🚀 Test your crypto knowledge at ${window.location.href}`;
+            
+            // Farcaster sharing via Warpcast
+            const warpcastUrl = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareText)}`;
+            window.open(warpcastUrl, '_blank');
+        }
+
+        async function shareOnBase() {
+            const shareText = `Just scored ${score}/10 on the Crypto Quiz Mini App! 🎯 Built on Base - test your knowledge at ${window.location.href}`;
+            
+            // Base sharing - you can use Twitter or any social platform
+            const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+            window.open(twitterUrl, '_blank');
+        }
+
+        // Quiz functions (unchanged from previous version)
         function startQuiz() {
             if (!walletConnected) {
-                alert('Please connect your wallet first');
+                showStatus("Please connect your wallet first", "error");
                 return;
             }
             
@@ -461,23 +572,16 @@
         }
 
         function selectOption(optionIndex) {
-            // Remove selected class from all options
             document.querySelectorAll('.option').forEach(option => {
                 option.classList.remove('selected');
             });
             
-            // Add selected class to clicked option
             document.querySelectorAll('.option')[optionIndex].classList.add('selected');
-            
-            // Store user's answer
             userAnswers[currentQuestion] = optionIndex;
-            
-            // Enable next button
             nextQuestionBtn.disabled = false;
         }
 
         function nextQuestion() {
-            // Check if answer is correct
             const selectedOption = userAnswers[currentQuestion];
             if (selectedOption === quizQuestions[currentQuestion].correct) {
                 score++;
@@ -495,54 +599,29 @@
         function showResults() {
             showScreen(resultsScreen);
             finalScore.textContent = `${score}/${quizQuestions.length}`;
-            
-            // Reset payment section visibility
             paymentSection.classList.remove('hidden');
             detailedResults.classList.add('hidden');
         }
 
-        function payForResults() {
-            showLoading();
+        function generatePerformanceAnalysis() {
+            let analysis = `You scored ${score} out of ${quizQuestions.length} questions.\n\n`;
             
-            // Simulate payment processing
-            setTimeout(() => {
-                // Simulate successful payment
-                paymentSection.classList.add('hidden');
-                detailedResults.classList.remove('hidden');
-                
-                // Generate performance analysis
-                let analysis = `You scored ${score} out of ${quizQuestions.length} questions.\n\n`;
-                
-                if (score >= 8) {
-                    analysis += "Excellent! You're a crypto expert! 🚀";
-                } else if (score >= 5) {
-                    analysis += "Good job! You have solid crypto knowledge! 💪";
-                } else {
-                    analysis += "Keep learning! Crypto is an exciting space to explore! 📚";
+            if (score >= 8) {
+                analysis += "Excellent! You're a crypto expert! 🚀";
+            } else if (score >= 5) {
+                analysis += "Good job! You have solid crypto knowledge! 💪";
+            } else {
+                analysis += "Keep learning! Crypto is an exciting space to explore! 📚";
+            }
+            
+            analysis += "\n\nAreas to improve:\n";
+            quizQuestions.forEach((q, index) => {
+                if (userAnswers[index] !== q.correct) {
+                    analysis += `• ${q.question}\n   Correct: ${q.options[q.correct]}\n`;
                 }
-                
-                analysis += "\n\nAreas to improve:\n";
-                quizQuestions.forEach((q, index) => {
-                    if (userAnswers[index] !== q.correct) {
-                        analysis += `• ${q.question}\n`;
-                    }
-                });
-                
-                performanceText.textContent = analysis;
-                hideLoading();
-            }, 2000);
-        }
-
-        function shareOnFarcaster() {
-            const shareText = `I scored ${score}/10 on the Crypto Quiz Mini App! Built with zero coding experience using vibe coding. 🚀`;
-            alert(`Sharing to Farcaster:\n${shareText}`);
-            // In a real app, this would integrate with Farcaster's API
-        }
-
-        function shareOnBase() {
-            const shareText = `Just scored ${score}/10 on the Crypto Quiz Mini App! Check it out on Base. 🎯`;
-            alert(`Sharing to Base:\n${shareText}`);
-            // In a real app, this would integrate with Base's sharing features
+            });
+            
+            performanceText.textContent = analysis;
         }
 
         function restartQuiz() {
@@ -550,17 +629,15 @@
         }
 
         function showScreen(screen) {
-            // Hide all screens
             welcomeScreen.classList.remove('active');
             quizScreen.classList.remove('active');
             resultsScreen.classList.remove('active');
             loadingScreen.classList.remove('active');
-            
-            // Show target screen
             screen.classList.add('active');
         }
 
-        function showLoading() {
+        function showLoading(text = "Processing...") {
+            loadingText.textContent = text;
             loadingScreen.classList.add('active');
         }
 
@@ -568,8 +645,31 @@
             loadingScreen.classList.remove('active');
         }
 
+        function showStatus(message, type) {
+            connectionStatus.innerHTML = `<div class="${type}">${message}</div>`;
+            setTimeout(() => {
+                connectionStatus.innerHTML = '';
+            }, 5000);
+        }
+
         // Initialize app
         showScreen(welcomeScreen);
+        
+        // Auto-connect if wallet was previously connected
+        window.addEventListener('load', async () => {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({
+                        method: 'eth_accounts'
+                    });
+                    if (accounts.length > 0) {
+                        connectWallet();
+                    }
+                } catch (error) {
+                    console.log("No previously connected wallet");
+                }
+            }
+        });
     </script>
 </body>
 </html>
